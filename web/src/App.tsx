@@ -1,7 +1,20 @@
+import "@babylonjs/core/Culling/ray";
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Color4 } from "@babylonjs/core/Maths/math.color";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { KeyboardEventTypes } from "@babylonjs/core/Events/keyboardEvents";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
+import { Scene } from "@babylonjs/core/scene";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { useRef, useEffect, useState, useCallback } from "react";
 import { Shell } from "./components/Shell";
 import { HUD } from "./components/HUD";
-import * as BABYLON from "@babylonjs/core";
 import {
   createInitialState,
   addMessage,
@@ -29,19 +42,19 @@ const RESOURCE_RESPAWN = 30;
 
 // ── Scene mesh registry ────────────────────────────────────────────────────
 interface SceneMeshes {
-  scene: BABYLON.Scene;
-  playerBody: BABYLON.Mesh;
-  playerHead: BABYLON.Mesh;
-  groundMesh: BABYLON.Mesh;
-  skybox: BABYLON.Mesh;
-  sun: BABYLON.PointLight;
-  ambient: BABYLON.HemisphericLight;
-  worldMeshes: Map<string, BABYLON.Mesh>;
-  monsterMeshes: Map<string, BABYLON.Mesh>;
-  spiritMeshes: Map<string, BABYLON.Mesh>;
-  campfireLight: BABYLON.PointLight | null;
-  campfireMesh: BABYLON.Mesh | null;
-  shelterMesh: BABYLON.Mesh | null;
+  scene: Scene;
+  playerBody: Mesh;
+  playerHead: Mesh;
+  groundMesh: Mesh;
+  skybox: Mesh;
+  sun: PointLight;
+  ambient: HemisphericLight;
+  worldMeshes: Map<string, Mesh>;
+  monsterMeshes: Map<string, Mesh>;
+  spiritMeshes: Map<string, Mesh>;
+  campfireLight: PointLight | null;
+  campfireMesh: Mesh | null;
+  shelterMesh: Mesh | null;
 }
 
 function dist2d(ax: number, az: number, bx: number, bz: number): number {
@@ -50,24 +63,24 @@ function dist2d(ax: number, az: number, bx: number, bz: number): number {
   return Math.sqrt(dx * dx + dz * dz);
 }
 
-function buildTreeMesh(scene: BABYLON.Scene, id: string, x: number, z: number): BABYLON.Mesh {
-  const trunk = BABYLON.MeshBuilder.CreateCylinder(
+function buildTreeMesh(scene: Scene, id: string, x: number, z: number): Mesh {
+  const trunk = MeshBuilder.CreateCylinder(
     `trunk_${id}`,
     { height: 2.5, diameterTop: 0.3, diameterBottom: 0.5, tessellation: 6 },
     scene
   );
   trunk.position.set(x, 1.25, z);
-  const trunkMat = new BABYLON.StandardMaterial(`trunkMat_${id}`, scene);
-  trunkMat.diffuseColor = new BABYLON.Color3(0.45, 0.28, 0.12);
+  const trunkMat = new StandardMaterial(`trunkMat_${id}`, scene);
+  trunkMat.diffuseColor = new Color3(0.45, 0.28, 0.12);
   trunk.material = trunkMat;
-  const canopy = BABYLON.MeshBuilder.CreateSphere(
+  const canopy = MeshBuilder.CreateSphere(
     `canopy_${id}`,
     { diameter: 3.5 + Math.random(), segments: 5 },
     scene
   );
   canopy.position.set(x, 4, z);
-  const canopyMat = new BABYLON.StandardMaterial(`canopyMat_${id}`, scene);
-  canopyMat.diffuseColor = new BABYLON.Color3(
+  const canopyMat = new StandardMaterial(`canopyMat_${id}`, scene);
+  canopyMat.diffuseColor = new Color3(
     0.15 + Math.random() * 0.1,
     0.52 + Math.random() * 0.1,
     0.15
@@ -76,72 +89,72 @@ function buildTreeMesh(scene: BABYLON.Scene, id: string, x: number, z: number): 
   return trunk;
 }
 
-function buildRockMesh(scene: BABYLON.Scene, id: string, x: number, z: number): BABYLON.Mesh {
-  const rock = BABYLON.MeshBuilder.CreateSphere(
+function buildRockMesh(scene: Scene, id: string, x: number, z: number): Mesh {
+  const rock = MeshBuilder.CreateSphere(
     `rock_${id}`,
     { diameter: 1.2 + Math.random() * 0.6, segments: 4 },
     scene
   );
   rock.position.set(x, 0.5, z);
   rock.scaling.y = 0.7;
-  const mat = new BABYLON.StandardMaterial(`rockMat_${id}`, scene);
-  mat.diffuseColor = new BABYLON.Color3(0.55, 0.5, 0.45);
+  const mat = new StandardMaterial(`rockMat_${id}`, scene);
+  mat.diffuseColor = new Color3(0.55, 0.5, 0.45);
   rock.material = mat;
   return rock;
 }
 
-function buildFoodMesh(scene: BABYLON.Scene, id: string, x: number, z: number): BABYLON.Mesh {
-  const food = BABYLON.MeshBuilder.CreateSphere(
+function buildFoodMesh(scene: Scene, id: string, x: number, z: number): Mesh {
+  const food = MeshBuilder.CreateSphere(
     `food_${id}`,
     { diameter: 0.5, segments: 4 },
     scene
   );
   food.position.set(x, 0.25, z);
-  const mat = new BABYLON.StandardMaterial(`foodMat_${id}`, scene);
-  mat.diffuseColor = new BABYLON.Color3(0.9, 0.2, 0.2);
-  mat.emissiveColor = new BABYLON.Color3(0.3, 0.0, 0.0);
+  const mat = new StandardMaterial(`foodMat_${id}`, scene);
+  mat.diffuseColor = new Color3(0.9, 0.2, 0.2);
+  mat.emissiveColor = new Color3(0.3, 0.0, 0.0);
   food.material = mat;
   return food;
 }
 
-function buildCabinMesh(scene: BABYLON.Scene, x: number, z: number): BABYLON.Mesh {
-  const body = BABYLON.MeshBuilder.CreateBox("cabin", { width: 5, height: 3, depth: 4 }, scene);
+function buildCabinMesh(scene: Scene, x: number, z: number): Mesh {
+  const body = MeshBuilder.CreateBox("cabin", { width: 5, height: 3, depth: 4 }, scene);
   body.position.set(x, 1.5, z);
-  const mat = new BABYLON.StandardMaterial("cabinMat", scene);
-  mat.diffuseColor = new BABYLON.Color3(0.4, 0.25, 0.1);
+  const mat = new StandardMaterial("cabinMat", scene);
+  mat.diffuseColor = new Color3(0.4, 0.25, 0.1);
   body.material = mat;
-  const roof = BABYLON.MeshBuilder.CreateCylinder(
+  const roof = MeshBuilder.CreateCylinder(
     "cabinRoof",
     { height: 2, diameterTop: 0, diameterBottom: 6, tessellation: 4 },
     scene
   );
   roof.position.set(x, 4, z);
-  const roofMat = new BABYLON.StandardMaterial("cabinRoofMat", scene);
-  roofMat.diffuseColor = new BABYLON.Color3(0.3, 0.15, 0.05);
+  const roofMat = new StandardMaterial("cabinRoofMat", scene);
+  roofMat.diffuseColor = new Color3(0.3, 0.15, 0.05);
   roof.material = roofMat;
   return body;
 }
 
-function buildCaveMesh(scene: BABYLON.Scene, x: number, z: number): BABYLON.Mesh {
-  const cave = BABYLON.MeshBuilder.CreateSphere("cave", { diameter: 5, segments: 5 }, scene);
+function buildCaveMesh(scene: Scene, x: number, z: number): Mesh {
+  const cave = MeshBuilder.CreateSphere("cave", { diameter: 5, segments: 5 }, scene);
   cave.position.set(x, 0, z);
   cave.scaling.y = 0.6;
-  const mat = new BABYLON.StandardMaterial("caveMat", scene);
-  mat.diffuseColor = new BABYLON.Color3(0.2, 0.18, 0.15);
+  const mat = new StandardMaterial("caveMat", scene);
+  mat.diffuseColor = new Color3(0.2, 0.18, 0.15);
   cave.material = mat;
   return cave;
 }
 
-function buildRuinsMesh(scene: BABYLON.Scene, x: number, z: number): BABYLON.Mesh {
-  const base = BABYLON.MeshBuilder.CreateBox("ruins", { width: 8, height: 0.5, depth: 8 }, scene);
+function buildRuinsMesh(scene: Scene, x: number, z: number): Mesh {
+  const base = MeshBuilder.CreateBox("ruins", { width: 8, height: 0.5, depth: 8 }, scene);
   base.position.set(x, 0.25, z);
-  const mat = new BABYLON.StandardMaterial("ruinsMat", scene);
-  mat.diffuseColor = new BABYLON.Color3(0.5, 0.45, 0.35);
+  const mat = new StandardMaterial("ruinsMat", scene);
+  mat.diffuseColor = new Color3(0.5, 0.45, 0.35);
   base.material = mat;
   for (let i = 0; i < 4; i++) {
     const px = x + (i < 2 ? -3 : 3);
     const pz = z + (i % 2 === 0 ? -3 : 3);
-    const pillar = BABYLON.MeshBuilder.CreateCylinder(
+    const pillar = MeshBuilder.CreateCylinder(
       `ruins_pillar_${i}`,
       { height: 3 + Math.random() * 2, diameter: 0.8, tessellation: 6 },
       scene
@@ -152,15 +165,15 @@ function buildRuinsMesh(scene: BABYLON.Scene, x: number, z: number): BABYLON.Mes
   return base;
 }
 
-function buildVillageMesh(scene: BABYLON.Scene, x: number, z: number): BABYLON.Mesh {
-  const base = BABYLON.MeshBuilder.CreateBox("village", { width: 10, height: 0.3, depth: 10 }, scene);
+function buildVillageMesh(scene: Scene, x: number, z: number): Mesh {
+  const base = MeshBuilder.CreateBox("village", { width: 10, height: 0.3, depth: 10 }, scene);
   base.position.set(x, 0.15, z);
-  const mat = new BABYLON.StandardMaterial("villageMat", scene);
-  mat.diffuseColor = new BABYLON.Color3(0.35, 0.3, 0.22);
+  const mat = new StandardMaterial("villageMat", scene);
+  mat.diffuseColor = new Color3(0.35, 0.3, 0.22);
   base.material = mat;
   // A few small ruined structures
   for (let i = 0; i < 3; i++) {
-    const hut = BABYLON.MeshBuilder.CreateBox(
+    const hut = MeshBuilder.CreateBox(
       `village_hut_${i}`,
       { width: 2, height: 1.5, depth: 2 },
       scene
@@ -171,61 +184,61 @@ function buildVillageMesh(scene: BABYLON.Scene, x: number, z: number): BABYLON.M
   return base;
 }
 
-function buildTraderMesh(scene: BABYLON.Scene, x: number, z: number): BABYLON.Mesh {
-  const body = BABYLON.MeshBuilder.CreateCylinder(
+function buildTraderMesh(scene: Scene, x: number, z: number): Mesh {
+  const body = MeshBuilder.CreateCylinder(
     "trader",
     { height: 2, diameterTop: 0.8, diameterBottom: 1, tessellation: 8 },
     scene
   );
   body.position.set(x, 1, z);
-  const mat = new BABYLON.StandardMaterial("traderMat", scene);
-  mat.diffuseColor = new BABYLON.Color3(0.5, 0.2, 0.6);
-  mat.emissiveColor = new BABYLON.Color3(0.1, 0.0, 0.15);
+  const mat = new StandardMaterial("traderMat", scene);
+  mat.diffuseColor = new Color3(0.5, 0.2, 0.6);
+  mat.emissiveColor = new Color3(0.1, 0.0, 0.15);
   body.material = mat;
-  const head = BABYLON.MeshBuilder.CreateSphere("traderHead", { diameter: 0.8, segments: 5 }, scene);
+  const head = MeshBuilder.CreateSphere("traderHead", { diameter: 0.8, segments: 5 }, scene);
   head.position.set(x, 2.4, z);
-  const headMat = new BABYLON.StandardMaterial("traderHeadMat", scene);
-  headMat.diffuseColor = new BABYLON.Color3(0.85, 0.7, 0.5);
+  const headMat = new StandardMaterial("traderHeadMat", scene);
+  headMat.diffuseColor = new Color3(0.85, 0.7, 0.5);
   head.material = headMat;
   return body;
 }
 
 function buildMonsterMesh(
-  scene: BABYLON.Scene,
+  scene: Scene,
   id: string,
   kind: MonsterState["kind"],
   x: number,
   z: number
-): BABYLON.Mesh {
-  const colors: Record<MonsterState["kind"], BABYLON.Color3> = {
-    shadow: new BABYLON.Color3(0.1, 0.05, 0.2),
-    wraith: new BABYLON.Color3(0.3, 0.1, 0.5),
-    beast: new BABYLON.Color3(0.5, 0.1, 0.1),
-    goblin: new BABYLON.Color3(0.1, 0.35, 0.1),
+): Mesh {
+  const colors: Record<MonsterState["kind"], Color3> = {
+    shadow: new Color3(0.1, 0.05, 0.2),
+    wraith: new Color3(0.3, 0.1, 0.5),
+    beast: new Color3(0.5, 0.1, 0.1),
+    goblin: new Color3(0.1, 0.35, 0.1),
   };
-  const mesh = BABYLON.MeshBuilder.CreateBox(
+  const mesh = MeshBuilder.CreateBox(
     `monster_${id}`,
     { width: 1.2, height: 2, depth: 1.2 },
     scene
   );
   mesh.position.set(x, 1, z);
-  const mat = new BABYLON.StandardMaterial(`monsterMat_${id}`, scene);
+  const mat = new StandardMaterial(`monsterMat_${id}`, scene);
   mat.diffuseColor = colors[kind];
   mat.emissiveColor = colors[kind].scale(0.5);
   mesh.material = mat;
   return mesh;
 }
 
-function buildSpiritMesh(scene: BABYLON.Scene, id: string, x: number, z: number): BABYLON.Mesh {
-  const mesh = BABYLON.MeshBuilder.CreateSphere(
+function buildSpiritMesh(scene: Scene, id: string, x: number, z: number): Mesh {
+  const mesh = MeshBuilder.CreateSphere(
     `spirit_${id}`,
     { diameter: 1, segments: 5 },
     scene
   );
   mesh.position.set(x, 2.5, z);
-  const mat = new BABYLON.StandardMaterial(`spiritMat_${id}`, scene);
-  mat.diffuseColor = new BABYLON.Color3(0.6, 0.4, 1.0);
-  mat.emissiveColor = new BABYLON.Color3(0.3, 0.1, 0.6);
+  const mat = new StandardMaterial(`spiritMat_${id}`, scene);
+  mat.diffuseColor = new Color3(0.6, 0.4, 1.0);
+  mat.emissiveColor = new Color3(0.3, 0.1, 0.6);
   mat.alpha = 0.7;
   mesh.material = mat;
   mesh.isVisible = false;
@@ -233,12 +246,12 @@ function buildSpiritMesh(scene: BABYLON.Scene, id: string, x: number, z: number)
 }
 
 function spawnWorldMeshes(
-  scene: BABYLON.Scene,
+  scene: Scene,
   worldObjects: GameState["worldObjects"],
-  worldMeshes: Map<string, BABYLON.Mesh>
+  worldMeshes: Map<string, Mesh>
 ) {
   for (const obj of worldObjects) {
-    let mesh: BABYLON.Mesh | null = null;
+    let mesh: Mesh | null = null;
     if (obj.kind === "tree") mesh = buildTreeMesh(scene, obj.id, obj.x, obj.z);
     else if (obj.kind === "rock") mesh = buildRockMesh(scene, obj.id, obj.x, obj.z);
     else if (obj.kind === "food") mesh = buildFoodMesh(scene, obj.id, obj.x, obj.z);
@@ -383,23 +396,23 @@ export default function App() {
     gs.flags.add("campfire_built");
     addMessage(gs, "🔥 Campfire built! You feel safer.", "quest");
     addScore(gs, 30);
-    const cf = BABYLON.MeshBuilder.CreateCylinder(
+    const cf = MeshBuilder.CreateCylinder(
       "campfire",
       { height: 0.4, diameter: 1.2, tessellation: 8 },
       m.scene
     );
     cf.position.set(gs.player.x, 0.2, gs.player.z);
-    const cfMat = new BABYLON.StandardMaterial("campfireMat", m.scene);
-    cfMat.diffuseColor = new BABYLON.Color3(0.9, 0.4, 0.05);
-    cfMat.emissiveColor = new BABYLON.Color3(0.5, 0.2, 0.0);
+    const cfMat = new StandardMaterial("campfireMat", m.scene);
+    cfMat.diffuseColor = new Color3(0.9, 0.4, 0.05);
+    cfMat.emissiveColor = new Color3(0.5, 0.2, 0.0);
     cf.material = cfMat;
     m.campfireMesh = cf;
-    const light = new BABYLON.PointLight(
+    const light = new PointLight(
       "campfireLight",
-      new BABYLON.Vector3(gs.player.x, 1, gs.player.z),
+      new Vector3(gs.player.x, 1, gs.player.z),
       m.scene
     );
-    light.diffuse = new BABYLON.Color3(1, 0.6, 0.2);
+    light.diffuse = new Color3(1, 0.6, 0.2);
     light.intensity = 2;
     light.range = 15;
     m.campfireLight = light;
@@ -475,16 +488,16 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true });
-    const scene = new BABYLON.Scene(engine);
-    scene.clearColor = new BABYLON.Color4(0.4, 0.6, 0.9, 1);
+    const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
+    const scene = new Scene(engine);
+    scene.clearColor = new Color4(0.4, 0.6, 0.9, 1);
 
-    const camera = new BABYLON.ArcRotateCamera(
+    const camera = new ArcRotateCamera(
       "cam",
       -Math.PI / 2,
       Math.PI / 3.5,
       18,
-      BABYLON.Vector3.Zero(),
+      Vector3.Zero(),
       scene
     );
     camera.lowerRadiusLimit = 8;
@@ -493,56 +506,56 @@ export default function App() {
     camera.upperBetaLimit = Math.PI / 2.2;
     camera.attachControl(canvas, true);
 
-    const ambient = new BABYLON.HemisphericLight("ambient", new BABYLON.Vector3(0, 1, 0), scene);
+    const ambient = new HemisphericLight("ambient", new Vector3(0, 1, 0), scene);
     ambient.intensity = 0.8;
-    ambient.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
-    ambient.groundColor = new BABYLON.Color3(0.2, 0.3, 0.2);
+    ambient.diffuse = new Color3(1, 0.95, 0.85);
+    ambient.groundColor = new Color3(0.2, 0.3, 0.2);
 
-    const sun = new BABYLON.PointLight("sun", new BABYLON.Vector3(30, 40, -20), scene);
+    const sun = new PointLight("sun", new Vector3(30, 40, -20), scene);
     sun.intensity = 1.5;
-    sun.diffuse = new BABYLON.Color3(1, 0.95, 0.8);
+    sun.diffuse = new Color3(1, 0.95, 0.8);
 
-    const ground = BABYLON.MeshBuilder.CreateGround(
+    const ground = MeshBuilder.CreateGround(
       "ground",
       { width: 200, height: 200, subdivisions: 8 },
       scene
     );
-    const groundMat = new BABYLON.StandardMaterial("groundMat", scene);
-    groundMat.diffuseColor = new BABYLON.Color3(0.22, 0.45, 0.18);
-    groundMat.specularColor = new BABYLON.Color3(0, 0, 0);
+    const groundMat = new StandardMaterial("groundMat", scene);
+    groundMat.diffuseColor = new Color3(0.22, 0.45, 0.18);
+    groundMat.specularColor = new Color3(0, 0, 0);
     ground.material = groundMat;
 
-    const skybox = BABYLON.MeshBuilder.CreateSphere("skybox", { diameter: 400, segments: 8 }, scene);
-    const skyMat = new BABYLON.StandardMaterial("skyMat", scene);
+    const skybox = MeshBuilder.CreateSphere("skybox", { diameter: 400, segments: 8 }, scene);
+    const skyMat = new StandardMaterial("skyMat", scene);
     skyMat.backFaceCulling = false;
-    skyMat.diffuseColor = new BABYLON.Color3(0, 0, 0);
-    skyMat.emissiveColor = new BABYLON.Color3(0.4, 0.65, 0.95);
-    skyMat.specularColor = new BABYLON.Color3(0, 0, 0);
+    skyMat.diffuseColor = new Color3(0, 0, 0);
+    skyMat.emissiveColor = new Color3(0.4, 0.65, 0.95);
+    skyMat.specularColor = new Color3(0, 0, 0);
     skybox.material = skyMat;
 
-    const playerBody = BABYLON.MeshBuilder.CreateCylinder(
+    const playerBody = MeshBuilder.CreateCylinder(
       "player",
       { height: 1.8, diameterTop: 0.5, diameterBottom: 0.7, tessellation: 8 },
       scene
     );
     playerBody.position.set(0, 0.9, 0);
-    const playerMat = new BABYLON.StandardMaterial("playerMat", scene);
-    playerMat.diffuseColor = new BABYLON.Color3(0.3, 0.6, 0.9);
+    const playerMat = new StandardMaterial("playerMat", scene);
+    playerMat.diffuseColor = new Color3(0.3, 0.6, 0.9);
     playerBody.material = playerMat;
 
-    const playerHead = BABYLON.MeshBuilder.CreateSphere(
+    const playerHead = MeshBuilder.CreateSphere(
       "playerHead",
       { diameter: 0.6, segments: 5 },
       scene
     );
     playerHead.position.set(0, 2.1, 0);
-    const headMat = new BABYLON.StandardMaterial("headMat", scene);
-    headMat.diffuseColor = new BABYLON.Color3(0.85, 0.7, 0.55);
+    const headMat = new StandardMaterial("headMat", scene);
+    headMat.diffuseColor = new Color3(0.85, 0.7, 0.55);
     playerHead.material = headMat;
 
-    const worldMeshes = new Map<string, BABYLON.Mesh>();
-    const monsterMeshes = new Map<string, BABYLON.Mesh>();
-    const spiritMeshes = new Map<string, BABYLON.Mesh>();
+    const worldMeshes = new Map<string, Mesh>();
+    const monsterMeshes = new Map<string, Mesh>();
+    const spiritMeshes = new Map<string, Mesh>();
 
     meshesRef.current = {
       scene,
@@ -587,7 +600,7 @@ export default function App() {
 
     scene.onKeyboardObservable.add((info) => {
       if (
-        info.type === BABYLON.KeyboardEventTypes.KEYDOWN &&
+        info.type === KeyboardEventTypes.KEYDOWN &&
         info.event.key.toLowerCase() === "t"
       ) {
         const g = stateRef.current;
@@ -600,7 +613,7 @@ export default function App() {
 
     // Pointer interactions
     scene.onPointerObservable.add((info) => {
-      if (info.type !== BABYLON.PointerEventTypes.POINTERTAP) return;
+      if (info.type !== PointerEventTypes.POINTERTAP) return;
       const pick = scene.pick(scene.pointerX, scene.pointerY);
       if (!pick.hit || !pick.pickedMesh) return;
       const meshName = pick.pickedMesh.name;
@@ -684,7 +697,7 @@ export default function App() {
       } else {
         skyR = 0.02; skyG = 0.03; skyB = 0.12; ambI = 0.15; sunI = 0.0;
       }
-      (m.skybox.material as BABYLON.StandardMaterial).emissiveColor.set(skyR, skyG, skyB);
+      (m.skybox.material as StandardMaterial).emissiveColor.set(skyR, skyG, skyB);
       scene.clearColor.set(skyR * 0.5, skyG * 0.5, skyB * 0.5, 1);
       m.ambient.intensity = ambI;
       m.sun.intensity = sunI;
